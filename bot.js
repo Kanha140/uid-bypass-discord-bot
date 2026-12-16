@@ -166,12 +166,34 @@ client.on("interactionCreate", async interaction => {
     if (sub === "add") {
       if (!db.owners.includes(target.id)) db.owners.push(target.id);
       saveData(db);
-      return interaction.reply({ content: `Added <@${target.id}> as Owner.` });
+      const dmEmbed = new EmbedBuilder()
+        .setColor(0x00ff88)
+        .setTitle("Role Assigned: Owner")
+        .setDescription(`You have been added as **Owner** in **${interaction.guild?.name || "the server"}**!\nYou now have full access to all bot commands including \`/uid add\`, \`/uid remove\`, \`/set-channel\`, and role management.`)
+        .addFields({ name: "Added By", value: `<@${userId}>`, inline: true })
+        .setFooter({ text: "UID BYPASS MANAGER" })
+        .setTimestamp();
+      try { await target.send({ embeds: [dmEmbed] }); } catch {}
+      const embed = new EmbedBuilder()
+        .setColor(0x00ff88)
+        .setTitle("Owner Added")
+        .setDescription(`<@${target.id}> has been added as **Owner**.`)
+        .addFields({ name: "Added By", value: `<@${userId}>`, inline: true })
+        .setFooter({ text: "UID BYPASS MANAGER" })
+        .setTimestamp();
+      return interaction.reply({ embeds: [embed] });
     }
     if (sub === "remove") {
       db.owners = db.owners.filter(id => id !== target.id);
       saveData(db);
-      return interaction.reply({ content: `Removed <@${target.id}> from Owners.` });
+      const embed = new EmbedBuilder()
+        .setColor(0xff8800)
+        .setTitle("Owner Removed")
+        .setDescription(`<@${target.id}> has been removed from **Owners**.`)
+        .addFields({ name: "Removed By", value: `<@${userId}>`, inline: true })
+        .setFooter({ text: "UID BYPASS MANAGER" })
+        .setTimestamp();
+      return interaction.reply({ embeds: [embed] });
     }
   }
 
@@ -186,11 +208,33 @@ client.on("interactionCreate", async interaction => {
       if (sub === "admin") {
         if (!db.resellerAdmins.includes(target.id)) db.resellerAdmins.push(target.id);
         saveData(db);
-        return interaction.reply({ content: `Added <@${target.id}> as Reseller Admin.` });
+        const dmEmbed = new EmbedBuilder()
+          .setColor(0x00aaff)
+          .setTitle("Role Assigned: Reseller Admin")
+          .setDescription(`You have been added as **Reseller Admin** in **${interaction.guild?.name || "the server"}**!\nYou can now manage Resellers and whitelist UIDs using \`/uid add\` and \`/uid remove\`.`)
+          .addFields({ name: "Added By", value: `<@${userId}>`, inline: true })
+          .setFooter({ text: "UID BYPASS MANAGER" })
+          .setTimestamp();
+        try { await target.send({ embeds: [dmEmbed] }); } catch {}
+        const embed = new EmbedBuilder()
+          .setColor(0x00aaff)
+          .setTitle("Reseller Admin Added")
+          .setDescription(`<@${target.id}> has been added as **Reseller Admin**.`)
+          .addFields({ name: "Added By", value: `<@${userId}>`, inline: true })
+          .setFooter({ text: "UID BYPASS MANAGER" })
+          .setTimestamp();
+        return interaction.reply({ embeds: [embed] });
       } else {
         db.resellerAdmins = db.resellerAdmins.filter(id => id !== target.id);
         saveData(db);
-        return interaction.reply({ content: `Removed <@${target.id}> from Reseller Admins.` });
+        const embed = new EmbedBuilder()
+          .setColor(0xff8800)
+          .setTitle("Reseller Admin Removed")
+          .setDescription(`<@${target.id}> has been removed from **Reseller Admins**.`)
+          .addFields({ name: "Removed By", value: `<@${userId}>`, inline: true })
+          .setFooter({ text: "UID BYPASS MANAGER" })
+          .setTimestamp();
+        return interaction.reply({ embeds: [embed] });
       }
     }
 
@@ -201,11 +245,33 @@ client.on("interactionCreate", async interaction => {
       if (sub === "add") {
         if (!db.resellers.includes(target.id)) db.resellers.push(target.id);
         saveData(db);
-        return interaction.reply({ content: `Added <@${target.id}> as Reseller.` });
+        const dmEmbed = new EmbedBuilder()
+          .setColor(0x00ff88)
+          .setTitle("Welcome! You are now a Reseller")
+          .setDescription(`You have been added as **Reseller** in **${interaction.guild?.name || "the server"}**!\nYou can now whitelist & manage UIDs using \`/uid add\` and \`/uid remove\`.`)
+          .addFields({ name: "Added By", value: `<@${userId}>`, inline: true })
+          .setFooter({ text: "UID BYPASS MANAGER" })
+          .setTimestamp();
+        try { await target.send({ embeds: [dmEmbed] }); } catch {}
+        const embed = new EmbedBuilder()
+          .setColor(0x00ff88)
+          .setTitle("Reseller Added")
+          .setDescription(`<@${target.id}> has been added as **Reseller**.`)
+          .addFields({ name: "Added By", value: `<@${userId}>`, inline: true })
+          .setFooter({ text: "UID BYPASS MANAGER" })
+          .setTimestamp();
+        return interaction.reply({ embeds: [embed] });
       } else {
         db.resellers = db.resellers.filter(id => id !== target.id);
         saveData(db);
-        return interaction.reply({ content: `Removed <@${target.id}> from Resellers.` });
+        const embed = new EmbedBuilder()
+          .setColor(0xff8800)
+          .setTitle("Reseller Removed")
+          .setDescription(`<@${target.id}> has been removed from **Resellers**.`)
+          .addFields({ name: "Removed By", value: `<@${userId}>`, inline: true })
+          .setFooter({ text: "UID BYPASS MANAGER" })
+          .setTimestamp();
+        return interaction.reply({ embeds: [embed] });
       }
     }
   }
