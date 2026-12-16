@@ -32,7 +32,8 @@ function loadData() {
     owners: [...BOOTSTRAP_OWNERS],
     resellerAdmins: [],
     resellers: [],
-    uidsByUser: {}
+    uidsByUser: {},
+    allowedChannelId: null
   };
 }
 
@@ -128,7 +129,12 @@ const commands = [
   new SlashCommandBuilder()
     .setName("total-uid")
     .setDescription("Total UIDs whitelisted by a user")
-    .addUserOption(opt => opt.setName("user").setDescription("User to check (defaults to you)").setRequired(false))
+    .addUserOption(opt => opt.setName("user").setDescription("User to check (defaults to you)").setRequired(false)),
+
+  new SlashCommandBuilder()
+    .setName("set-channel")
+    .setDescription("Set the allowed channel for UID commands (Owner only)")
+    .addChannelOption(opt => opt.setName("channel").setDescription("Channel where UID commands are allowed").setRequired(true))
 ].map(c => c.toJSON());
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
@@ -206,8 +212,35 @@ client.on("interactionCreate", async interaction => {
 
   if (cmd === "uid") {
     if (!isReseller(userId, guildOwnerId)) {
-      return interaction.reply({ content: "You do not have permission to manage UIDs.", ephemeral: true });
+      const errEmbed = new EmbedBuilder()
+        .setColor(0xff3355)
+        .setTitle("Access Denied")
+        .setDescription("You do not have permission to manage UIDs.")
+        .setFooter({ text: "UID BYPASS MANAGER" })
+        .setTimestamp();
+      return interaction.reply({ embeds: [errEmbed], ephemeral: true });
     }
+
+    if (!db.allowedChannelId) {
+      const chEmbed = new EmbedBuilder()
+        .setColor(0xffaa00)
+        .setTitle("Channel Not Configured")
+        .setDescription("No channel has been set yet. Ask an Owner to run `/set-channel` first.")
+        .setFooter({ text: "UID BYPASS MANAGER" })
+        .setTimestamp();
+      return interaction.reply({ embeds: [chEmbed], ephemeral: true });
+    }
+
+    if (interaction.channelId !== db.allowedChannelId) {
+      const wrongChEmbed = new EmbedBuilder()
+        .setColor(0xff3355)
+        .setTitle("Wrong Channel")
+        .setDescription(`Please use UID commands only in <#${db.allowedChannelId}>.`)
+        .setFooter({ text: "UID BYPASS MANAGER" })
+        .setTimestamp();
+      return interaction.reply({ embeds: [wrongChEmbed], ephemeral: true });
+    }
+
     await interaction.deferReply();
     const sub = interaction.options.getSubcommand();
     const uid = interaction.options.getString("uid").trim();
@@ -221,15 +254,24 @@ client.on("interactionCreate", async interaction => {
         saveData(db);
         const embed = new EmbedBuilder()
           .setColor(0x00ff88)
-          .setTitle("UID Whitelisted")
+          .setTitle("UID Whitelisted Successfully")
+          .setDescription(`UID \`${uid}\` has been added to the whitelist.`)
           .addFields(
-            { name: "UID", value: `\`${uid}\``, inline: true },
-            { name: "Days", value: `${days}`, inline: true },
-            { name: "By", value: `<@${userId}>`, inline: true }
-          );
+            { name: "Player UID", value: `\`${uid}\``, inline: true },
+            { name: "Validity", value: `**${days} Days**`, inline: true },
+            { name: "Created By", value: `<@${userId}>`, inline: true }
+          )
+          .setFooter({ text: `Requested by ${interaction.user.tag}`, iconURL: interaction.user.displayAvatarURL() })
+          .setTimestamp();
         return interaction.editReply({ embeds: [embed] });
       }
-      return interaction.editReply({ content: `Failed: ${res.error || res.message || "Unknown error"}` });
+      const failEmbed = new EmbedBuilder()
+        .setColor(0xff3355)
+        .setTitle("Whitelist Failed")
+        .setDescription(`Could not whitelist UID \`${uid}\`.\n**Reason:** ${res.error || res.message || "Unknown error"}`)
+        .setFooter({ text: `Requested by ${interaction.user.tag}` })
+        .setTimestamp();
+      return interaction.editReply({ embeds: [failEmbed] });
     }
 
     if (sub === "remove") {
@@ -239,9 +281,25 @@ client.on("interactionCreate", async interaction => {
           db.uidsByUser[userId] = db.uidsByUser[userId].filter(u => u !== uid);
           saveData(db);
         }
-        return interaction.editReply({ content: `UID \`${uid}\` removed successfully.` });
+        const remEmbed = new EmbedBuilder()
+          .setColor(0xff8800)
+          .setTitle("UID Removed")
+          .setDescription(`UID \`${uid}\` has been removed from the whitelist.`)
+          .addFields(
+            { name: "Player UID", value: `\`${uid}\``, inline: true },
+            { name: "Removed By", value: `<@${userId}>`, inline: true }
+          )
+          .setFooter({ text: `Requested by ${interaction.user.tag}`, iconURL: interaction.user.displayAvatarURL() })
+          .setTimestamp();
+        return interaction.editReply({ embeds: [remEmbed] });
       }
-      return interaction.editReply({ content: `Failed: ${res.error || res.message || "Unknown error"}` });
+      const failEmbed = new EmbedBuilder()
+        .setColor(0xff3355)
+        .setTitle("Remove Failed")
+        .setDescription(`Could not remove UID \`${uid}\`.\n**Reason:** ${res.error || res.message || "Unknown error"}`)
+        .setFooter({ text: `Requested by ${interaction.user.tag}` })
+        .setTimestamp();
+      return interaction.editReply({ embeds: [failEmbed] });
     }
   }
 
@@ -250,8 +308,30 @@ client.on("interactionCreate", async interaction => {
     const list = db.uidsByUser[target.id] || [];
     const embed = new EmbedBuilder()
       .setColor(0x00aaff)
-      .setTitle("Total Whitelisted UIDs")
-      .setDescription(`User: <@${target.id}>\nTotal UIDs: **${list.length}**`);
+      .setTitle("UID Whitelist Summary")
+      .addFields(
+        { name: "User", value: `<@${target.id}>`, inline: true },
+        { name: "Total Whitelisted", value: `**${list.length} UIDs**`, inline: true }
+      )
+      .setFooter({ text: `Checked by ${interaction.user.tag}`, iconURL: interaction.user.displayAvatarURL() })
+      .setTimestamp();
+    return interaction.reply({ embeds: [embed] });
+  }
+
+  if (cmd === "set-channel") {
+    if (!isOwner(userId, guildOwnerId)) {
+      return interaction.reply({ content: "Only Owners can set the allowed channel.", ephemeral: true });
+    }
+    const channel = interaction.options.getChannel("channel");
+    db.allowedChannelId = channel.id;
+    saveData(db);
+    const embed = new EmbedBuilder()
+      .setColor(0x00ff88)
+      .setTitle("Allowed Channel Updated")
+      .setDescription(`UID commands are now restricted to <#${channel.id}>.`)
+      .addFields({ name: "Set By", value: `<@${userId}>`, inline: true })
+      .setFooter({ text: "UID BYPASS MANAGER" })
+      .setTimestamp();
     return interaction.reply({ embeds: [embed] });
   }
 });
