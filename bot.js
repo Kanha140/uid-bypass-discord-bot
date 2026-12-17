@@ -409,6 +409,12 @@ http.createServer((req, res) => {
   res.end(JSON.stringify({ status: "OK", bot: client.user?.tag || "starting" }));
 }).listen(PORT, () => console.log(`Health server listening on ${PORT}`));
 
+// Self-ping every 10 minutes to prevent Render free-tier sleep
+const SELF_URL = process.env.RENDER_EXTERNAL_URL || "https://uid-bypass-discord-bot.onrender.com";
+setInterval(() => {
+  fetch(SELF_URL).catch(() => {});
+}, 10 * 60 * 1000);
+
 if (!DISCORD_TOKEN) {
   console.error("DISCORD_TOKEN is not set!");
 } else {
